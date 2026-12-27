@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+  <meta name="theme-color" content="#0b1018">
+  <meta name="description" content="雨巷守燈：雨夜提燈、穿過巷弄與碼頭，在古廟迎戰吞燈石獸。">
+  <title>雨巷守燈</title>
+  <link rel="stylesheet" href="./css/game.css">
+  <link rel="icon" href="./assets/favicon.svg" type="image/svg+xml">
+</head>
+<body>
+  <div id="stage">
+    <canvas id="game" width="960" height="540" aria-label="雨巷守燈遊戲畫面"></canvas>
+
+    <div id="hud" hidden>
+      <div class="hud-left">
+        <div class="meter">
+          <span class="meter-label">生命</span>
+          <div class="bar hp"><i id="hp-fill"></i></div>
+        </div>
+        <div class="meter">
+          <span class="meter-label">體力</span>
+          <div class="bar stamina"><i id="stamina-fill"></i></div>
+        </div>
+        <div class="meter">
+          <span class="meter-label">燈焰</span>
+          <div class="bar special"><i id="special-fill"></i></div>
+        </div>
+      </div>
+      <div class="hud-center">
+        <div id="stage-name">雨巷夜市</div>
+        <div id="stage-progress"><i id="progress-fill"></i></div>
+      </div>
+      <div class="hud-right">
+        <button type="button" id="btn-bgm" class="chip" aria-pressed="true">樂</button>
+        <button type="button" id="btn-mute" class="chip" aria-pressed="false">音</button>
+        <button type="button" id="btn-pause" class="chip">停</button>
+      </div>
+      <div id="boss-hud" hidden>
+        <div class="boss-name" id="boss-name">吞燈石獸</div>
+        <div class="bar boss"><i id="boss-fill"></i></div>
+        <div class="boss-phase" id="boss-phase">第一相</div>
+      </div>
+      <div id="hint" class="hint"></div>
+    </div>
+
+    <section id="title-screen" class="overlay">
+      <div class="title-card">
+        <p class="eyebrow">雨夜・提燈・守火</p>
+        <h1>雨巷守燈</h1>
+        <p class="lead">巷裡的燈一盞盞熄了。提起最後一盞紙燈，走過雨、走過影，把火帶回古廟。</p>
+        <button type="button" id="btn-start" class="primary">開始守夜</button>
+        <div class="controls-grid">
+          <div><b>移動</b><span>A D ／ ← →</span></div>
+          <div><b>跳躍</b><span>W ／ ↑ ／ 空白鍵</span></div>
+          <div><b>揮燈</b><span>J ／ Z</span></div>
+          <div><b>衝刺</b><span>K ／ Shift</span></div>
+          <div><b>燈焰</b><span>L ／ X</span></div>
+          <div><b>暫停</b><span>Esc ／ P</span></div>
+        </div>
+        <p class="fine">手機可使用畫面下方的觸控按鈕。音樂與音效會在第一次操作後響起。</p>
+      </div>
+    </section>
+
+    <section id="pause-screen" class="overlay" hidden>
+      <div class="title-card compact">
+        <h2>夜雨暫歇</h2>
+        <p>燈還亮著。要繼續走，還是從頭再守一夜？</p>
+        <div class="row">
+          <button type="button" id="btn-resume" class="primary">繼續</button>
+          <button type="button" id="btn-restart-pause">重新開始</button>
+        </div>
+      </div>
+    </section>
+
+    <section id="end-screen" class="overlay" hidden>
+      <div class="title-card compact">
+        <p class="eyebrow" id="end-eyebrow">燈火未滅</p>
+        <h2 id="end-title">古廟重明</h2>
+        <p id="end-copy">石獸散了，雨也小了。巷口的燈，一盞一盞亮回來。</p>
+        <p class="stats" id="end-stats"></p>
+        <button type="button" id="btn-replay" class="primary">再守一夜</button>
+      </div>
+    </section>
+
+    <div id="touch" hidden>
+      <div class="touch-left">
+        <button type="button" data-hold="left" aria-label="向左">←</button>
+        <button type="button" data-hold="right" aria-label="向右">→</button>
+      </div>
+      <div class="touch-right">
+        <button type="button" data-hold="special" aria-label="燈焰">焰</button>
+        <button type="button" data-hold="dash" aria-label="衝刺">衝</button>
+        <button type="button" data-hold="jump" aria-label="跳躍">跳</button>
+        <button type="button" data-hold="attack" aria-label="揮燈">擊</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="./js/audio.js"></script>
+  <script src="./js/art.js"></script>
+  <script src="./js/game.js"></script>
+  <script src="./js/main.js"></script>
+</body>
+</html>
