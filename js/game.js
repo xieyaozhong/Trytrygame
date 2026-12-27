@@ -73,7 +73,7 @@ const Game = (() => {
     }
   }
 
-  function burst(x, y, color, n, spd) {
+  function burst(x, y, color, n, spd, kind) {
     for (let i = 0; i < n; i++) {
       particles.push({
         x, y,
@@ -83,6 +83,7 @@ const Game = (() => {
         max: 0.55,
         s: rand(2, 4),
         color,
+        kind: kind || (i % 3 === 0 ? 'spark' : 'ember'),
       });
     }
   }
@@ -515,7 +516,8 @@ const Game = (() => {
           const box = { x: boss.x - (boss.state === 'quake' ? 160 : 90), y: GROUND - 24, w: boss.state === 'quake' ? 320 : 180, h: 24 };
           const pb = playerBox();
           if (aabb(box, pb) && player.y > GROUND - 30) hurtPlayer(boss.phase === 3 ? 2 : 1, boss.x);
-          burst(boss.x, GROUND, '#c9b48a', 16, 180);
+          burst(boss.x, GROUND, '#c9b48a', 16, 180, 'debris');
+          burst(boss.x, GROUND - 8, '#f0d2a0', 10, 220, 'spark');
         } else if (boss.state === 'swipe') {
           const box = { x: boss.facing > 0 ? boss.x : boss.x - 110, y: GROUND - 70, w: 110, h: 70 };
           if (aabb(box, playerBox())) hurtPlayer(1, boss.x);
@@ -607,16 +609,12 @@ const Game = (() => {
     Art.sky(ctx, W, H, cam, time, palette);
     Art.farCity(ctx, W, H, cam, palette);
     Art.midBuildings(ctx, cam, GROUND, time, palette);
-    Art.foliage(ctx, cam, GROUND, time);
-    Art.ground(ctx, W, GROUND, cam, palette);
+    Art.foliage(ctx, cam, GROUND, time, palette);
+    Art.ground(ctx, W, GROUND, cam, palette, time);
+    Art.mist(ctx, W, H, time, cam);
 
     if (mode !== 'title') {
       for (const p of platforms) Art.platform(ctx, p, cameraX);
-      Art.wetMirror(ctx, [
-        { x: player.x - cameraX, y: player.y, color: '#f0b45a' },
-        ...enemies.map((e) => ({ x: e.x - cameraX, y: e.y, color: '#88c0aa' })),
-      ], GROUND);
-
       for (const p of pickups) if (!p.taken) Art.pickup(ctx, { x: p.x - cameraX, y: p.y }, time);
       for (const e of enemies) {
         const view = { ...e, x: e.x - cameraX };
@@ -624,7 +622,7 @@ const Game = (() => {
         else if (e.kind === 'spirit') Art.spirit(ctx, view, time);
         else Art.wraith(ctx, view, time);
       }
-      if (boss) Art.boss(ctx, { ...boss, x: boss.x - cameraX }, time);
+      if (boss) Art.boss(ctx, { ...boss, x: boss.x - cameraX, _cam: cameraX }, time);
       Art.hero(ctx, { ...player, x: player.x - cameraX }, time);
       for (const s of shots) Art.projectile(ctx, { ...s, x: s.x - cameraX });
       for (const p of particles) Art.particle(ctx, { ...p, x: p.x - cameraX });
@@ -636,12 +634,13 @@ const Game = (() => {
       }
     } else {
       Art.hero(ctx, { x: 280, y: GROUND, facing: 1, anim: 'idle', onGround: true, attackT: 0, invuln: 0, hurtFlash: false }, time);
-      Art.frog(ctx, { x: 520, y: GROUND, facing: -1, state: 'patrol', telegraph: 0 }, time);
+      Art.frog(ctx, { x: 520, y: GROUND, facing: -1, state: 'patrol', telegraph: 0, id: 1 }, time);
       Art.wraith(ctx, { x: 680, y: GROUND, facing: -1, id: 2, telegraph: 0 }, time);
     }
 
-    Art.rain(ctx, drops, cam, lights());
-    Art.lighting(ctx, W, H, lights().map((L) => ({ ...L })), mode === 'title' ? 0.28 : 0.32);
+    Art.reflectWet(ctx, canvas, GROUND, time);
+    Art.rain(ctx, drops, cam);
+    Art.lighting(ctx, W, H, lights().map((L) => ({ ...L })), mode === 'title' ? 0.26 : 0.3);
     Art.foreground(ctx, W, H, cam, time);
   }
 
@@ -702,7 +701,8 @@ const Game = (() => {
   function init(c) {
     canvas = c;
     ctx = canvas.getContext('2d');
-    ctx.imageSmoothingEnabled = false;
+    ctx.imageSmoothingEnabled = true;
+    Art.init();
     makeRain();
     resetPlayer();
     spawnStage(0);
