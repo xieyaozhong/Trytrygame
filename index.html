@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
   <meta name="theme-color" content="#0b1018">
-  <meta name="description" content="雨巷守燈：雨夜提燈、穿過巷弄與碼頭，在古廟迎戰吞燈石獸。">
+  <meta name="description" content="雨巷守燈：雨夜提燈、穿過巷弄與碼頭，在古廟迎戰吞燈石獸。另有攤位限時挑戰。">
   <title>雨巷守燈</title>
   <link rel="stylesheet" href="./css/game.css">
   <link rel="icon" href="./assets/favicon.svg" type="image/svg+xml">
@@ -16,29 +16,40 @@
     <div id="hud" hidden>
       <div class="hud-left">
         <div class="meter">
-          <span class="meter-label">生命</span>
+          <span class="meter-label" data-i18n="hud.hp">生命</span>
           <div class="bar hp"><i id="hp-fill"></i></div>
         </div>
         <div class="meter">
-          <span class="meter-label">體力</span>
+          <span class="meter-label" data-i18n="hud.stamina">體力</span>
           <div class="bar stamina"><i id="stamina-fill"></i></div>
         </div>
         <div class="meter">
-          <span class="meter-label">燈焰</span>
+          <span class="meter-label" data-i18n="hud.special">燈焰</span>
           <div class="bar special"><i id="special-fill"></i></div>
         </div>
       </div>
       <div class="hud-center">
         <div id="stage-name">雨巷夜市</div>
         <div id="stage-progress"><i id="progress-fill"></i></div>
+        <div id="booth-hud" hidden>
+          <div class="booth-stat"><span data-i18n="hud.time">時間</span><b id="booth-timer">90.0</b></div>
+          <div class="booth-stat"><span data-i18n="hud.score">得分</span><b id="booth-score">0</b></div>
+          <div class="booth-stat"><span data-i18n="hud.combo">連擊</span><b id="booth-combo">0</b></div>
+          <div class="booth-stat"><span data-i18n="hud.mult">倍率</span><b id="booth-mult">x1</b></div>
+          <div class="booth-stat"><span data-i18n="hud.wave">波次</span><b id="booth-wave">1</b></div>
+        </div>
       </div>
       <div class="hud-right">
-        <button type="button" id="btn-bgm" class="chip" aria-pressed="true">樂</button>
-        <button type="button" id="btn-mute" class="chip" aria-pressed="false">音</button>
-        <button type="button" id="btn-pause" class="chip">停</button>
+        <div class="lang-switch compact" role="group" aria-label="Language">
+          <button type="button" class="chip" data-lang="zh" aria-pressed="true">繁中</button>
+          <button type="button" class="chip" data-lang="en" aria-pressed="false">EN</button>
+        </div>
+        <button type="button" id="btn-bgm" class="chip" aria-pressed="true" data-i18n="hud.bgm">樂</button>
+        <button type="button" id="btn-mute" class="chip" aria-pressed="false" data-i18n="hud.mute">音</button>
+        <button type="button" id="btn-pause" class="chip" data-i18n="hud.pause">停</button>
       </div>
       <div id="boss-hud" hidden>
-        <div class="boss-name" id="boss-name">吞燈石獸</div>
+        <div class="boss-name" id="boss-name" data-i18n="boss.name">吞燈石獸</div>
         <div class="bar boss"><i id="boss-fill"></i></div>
         <div class="boss-phase" id="boss-phase">第一相</div>
       </div>
@@ -47,30 +58,59 @@
 
     <section id="title-screen" class="overlay">
       <div class="title-card">
-        <p class="eyebrow">雨夜・提燈・守火</p>
-        <h1>雨巷守燈</h1>
-        <p class="seal">紙燈</p>
-        <p class="lead">巷裡的燈一盞盞熄了。提起最後一盞紙燈，走過雨、走過影，把火帶回古廟。</p>
-        <button type="button" id="btn-start" class="primary">開始守夜</button>
-        <div class="controls-grid">
-          <div><b>移動</b><span>A D ／ ← →</span></div>
-          <div><b>跳躍</b><span>W ／ ↑ ／ 空白鍵</span></div>
-          <div><b>揮燈</b><span>J ／ Z</span></div>
-          <div><b>衝刺</b><span>K ／ Shift</span></div>
-          <div><b>燈焰</b><span>L ／ X</span></div>
-          <div><b>暫停</b><span>Esc ／ P</span></div>
+        <div class="lang-switch" role="group" aria-label="Language">
+          <button type="button" class="chip" data-lang="zh" aria-pressed="true">繁中</button>
+          <button type="button" class="chip" data-lang="en" aria-pressed="false">EN</button>
         </div>
-        <p class="fine">手機可使用畫面下方的觸控按鈕。音樂與音效會在第一次操作後響起。</p>
+        <p class="eyebrow" data-i18n="title.eyebrow">雨夜・提燈・守火</p>
+        <h1 data-i18n="title.name">雨巷守燈</h1>
+        <p class="seal" data-i18n="title.seal">紙燈</p>
+        <p class="lead" data-i18n="title.lead">巷裡的燈一盞盞熄了。提起最後一盞紙燈，走過雨、走過影，把火帶回古廟。攤位訪客也可直接進入九十秒限時挑戰。</p>
+        <div class="mode-row">
+          <button type="button" id="btn-start" class="primary" data-i18n="title.story">開始守夜</button>
+          <button type="button" id="btn-booth" class="primary booth" data-i18n="title.booth">攤位限時挑戰</button>
+        </div>
+        <button type="button" id="btn-board" class="ghost" data-i18n="title.board">排行榜</button>
+        <div class="controls-grid">
+          <div><b data-i18n="ctrl.move">移動</b><span>A D ／ ← →</span></div>
+          <div><b data-i18n="ctrl.jump">跳躍</b><span>W ／ ↑ ／ Space</span></div>
+          <div><b data-i18n="ctrl.attack">揮燈</b><span>J ／ Z</span></div>
+          <div><b data-i18n="ctrl.dash">衝刺</b><span>K ／ Shift</span></div>
+          <div><b data-i18n="ctrl.special">燈焰</b><span>L ／ X</span></div>
+          <div><b data-i18n="ctrl.pause">暫停</b><span>Esc ／ P</span></div>
+        </div>
+        <p class="fine" data-i18n="title.fine">手機可使用畫面下方的觸控按鈕。音樂與音效會在第一次操作後響起。</p>
+      </div>
+    </section>
+
+    <section id="attract-screen" class="overlay attract" hidden>
+      <div class="title-card compact">
+        <div class="lang-switch" role="group" aria-label="Language">
+          <button type="button" class="chip" data-lang="zh" aria-pressed="true">繁中</button>
+          <button type="button" class="chip" data-lang="en" aria-pressed="false">EN</button>
+        </div>
+        <p class="eyebrow" data-i18n="attract.eyebrow">攤位展示</p>
+        <h2 data-i18n="attract.title">點擊開始挑戰</h2>
+        <p data-i18n="attract.copy">九十秒限時守燈。點一下畫面，立刻上場。</p>
+        <div class="row">
+          <button type="button" id="btn-attract-play" class="primary booth" data-i18n="attract.play">開始挑戰</button>
+          <button type="button" id="btn-attract-story" data-i18n="attract.story">故事模式</button>
+        </div>
       </div>
     </section>
 
     <section id="pause-screen" class="overlay" hidden>
       <div class="title-card compact">
-        <h2>夜雨暫歇</h2>
-        <p>燈還亮著。要繼續走，還是從頭再守一夜？</p>
+        <div class="lang-switch" role="group" aria-label="Language">
+          <button type="button" class="chip" data-lang="zh" aria-pressed="true">繁中</button>
+          <button type="button" class="chip" data-lang="en" aria-pressed="false">EN</button>
+        </div>
+        <h2 data-i18n="pause.title">夜雨暫歇</h2>
+        <p id="pause-copy" data-i18n="pause.copy">燈還亮著。要繼續走，還是從頭再守一夜？</p>
         <div class="row">
-          <button type="button" id="btn-resume" class="primary">繼續</button>
-          <button type="button" id="btn-restart-pause">重新開始</button>
+          <button type="button" id="btn-resume" class="primary" data-i18n="pause.resume">繼續</button>
+          <button type="button" id="btn-restart-pause" data-i18n="pause.restart">重新開始</button>
+          <button type="button" id="btn-title-pause" data-i18n="pause.titleback">回標題</button>
         </div>
       </div>
     </section>
@@ -81,24 +121,70 @@
         <h2 id="end-title">古廟重明</h2>
         <p id="end-copy">石獸散了，雨也小了。巷口的燈，一盞一盞亮回來。</p>
         <p class="stats" id="end-stats"></p>
-        <button type="button" id="btn-replay" class="primary">再守一夜</button>
+        <button type="button" id="btn-replay" class="primary" data-i18n="end.replay">再守一夜</button>
+      </div>
+    </section>
+
+    <section id="booth-end-screen" class="overlay" hidden>
+      <div class="title-card board-card">
+        <div class="lang-switch" role="group" aria-label="Language">
+          <button type="button" class="chip" data-lang="zh" aria-pressed="true">繁中</button>
+          <button type="button" class="chip" data-lang="en" aria-pressed="false">EN</button>
+        </div>
+        <p class="eyebrow" id="booth-end-eyebrow">挑戰結束</p>
+        <h2 id="booth-end-title">燈火仍旺</h2>
+        <p id="booth-end-copy">九十秒守住了。把名字留在攤位榜上，再來一局。</p>
+        <p class="stats" id="booth-end-stats"></p>
+        <p class="rank-line" id="booth-end-rank"></p>
+        <div id="initials-box" hidden>
+          <p data-i18n="booth.initials">輸入三字縮寫</p>
+          <div class="initials-row">
+            <input id="initials-input" maxlength="3" autocomplete="off" spellcheck="false" value="AAA">
+            <button type="button" id="btn-save-score" class="primary" data-i18n="booth.save">登錄分數</button>
+            <button type="button" id="btn-skip-score" data-i18n="booth.skip">略過</button>
+          </div>
+        </div>
+        <ol id="booth-board-list" class="board-list"></ol>
+        <div class="row">
+          <button type="button" id="btn-booth-again" class="primary booth" data-i18n="booth.again">再玩一次</button>
+          <button type="button" id="btn-booth-title" data-i18n="pause.titleback">回標題</button>
+          <button type="button" id="btn-booth-reset" data-i18n="board.reset">重設排行榜</button>
+        </div>
+      </div>
+    </section>
+
+    <section id="board-screen" class="overlay" hidden>
+      <div class="title-card board-card">
+        <div class="lang-switch" role="group" aria-label="Language">
+          <button type="button" class="chip" data-lang="zh" aria-pressed="true">繁中</button>
+          <button type="button" class="chip" data-lang="en" aria-pressed="false">EN</button>
+        </div>
+        <h2 data-i18n="board.title">攤位排行榜</h2>
+        <p data-i18n="board.copy">本機前十名。示範分數可被真實挑戰超越。</p>
+        <ol id="title-board-list" class="board-list"></ol>
+        <div class="row">
+          <button type="button" id="btn-board-close" class="primary" data-i18n="board.close">關閉</button>
+          <button type="button" id="btn-board-reset" data-i18n="board.reset">重設排行榜</button>
+        </div>
       </div>
     </section>
 
     <div id="touch" hidden>
       <div class="touch-left">
-        <button type="button" data-hold="left" aria-label="向左">←</button>
-        <button type="button" data-hold="right" aria-label="向右">→</button>
+        <button type="button" data-hold="left" data-i18n-aria="touch.left" aria-label="向左">←</button>
+        <button type="button" data-hold="right" data-i18n-aria="touch.right" aria-label="向右">→</button>
       </div>
       <div class="touch-right">
-        <button type="button" data-hold="special" aria-label="燈焰">焰</button>
-        <button type="button" data-hold="dash" aria-label="衝刺">衝</button>
-        <button type="button" data-hold="jump" aria-label="跳躍">跳</button>
-        <button type="button" data-hold="attack" aria-label="揮燈">擊</button>
+        <button type="button" data-hold="special" data-i18n="touch.special.short" data-i18n-aria="touch.special" aria-label="燈焰">焰</button>
+        <button type="button" data-hold="dash" data-i18n="touch.dash.short" data-i18n-aria="touch.dash" aria-label="衝刺">衝</button>
+        <button type="button" data-hold="jump" data-i18n="touch.jump.short" data-i18n-aria="touch.jump" aria-label="跳躍">跳</button>
+        <button type="button" data-hold="attack" data-i18n="touch.attack.short" data-i18n-aria="touch.attack" aria-label="揮燈">擊</button>
       </div>
     </div>
   </div>
 
+  <script src="./js/i18n.js"></script>
+  <script src="./js/board.js"></script>
   <script src="./js/audio.js"></script>
   <script src="./js/art.js"></script>
   <script src="./js/game.js"></script>
