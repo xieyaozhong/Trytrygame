@@ -6,9 +6,18 @@ const Game = (() => {
   const GROUND = 448;
   const GRAVITY = 2100;
   const STAGES = [
-    { id: 0, name: '雨巷夜市', length: 3200, palette: 'alley', hint: '紅光亮起就跳開。揮燈擊退跳蛙與紙影。' },
-    { id: 1, name: '河岸碼頭', length: 3400, palette: 'pier', hint: '燈魅會丟冷火。衝刺可穿過撲擊。' },
-    { id: 2, name: '古廟石階', length: 1680, palette: 'temple', hint: '看準紅光再閃。燈焰能打斷石獸吐息。' },
+    { id: 0, nameKey: 'stage.0', hintKey: 'hint.0', length: 3200, palette: 'alley' },
+    { id: 1, nameKey: 'stage.1', hintKey: 'hint.1', length: 3400, palette: 'pier' },
+    { id: 2, nameKey: 'stage.2', hintKey: 'hint.2', length: 1680, palette: 'temple' },
+  ];
+  const BOOTH = { id: 3, nameKey: 'stage.booth', hintKey: 'hint.booth', length: 1480, palette: 'alley' };
+  const BOOTH_DURATION = 90;
+  const BOOTH_WAVES = [
+    { at: 0, kinds: ['frog', 'frog', 'spirit'] },
+    { at: 18, kinds: ['frog', 'spirit', 'frog', 'wraith'] },
+    { at: 36, kinds: ['spirit', 'wraith', 'frog', 'spirit', 'frog'] },
+    { at: 54, kinds: ['wraith', 'frog', 'spirit', 'wraith', 'frog'] },
+    { at: 72, kinds: ['wraith', 'wraith', 'spirit', 'frog', 'spirit', 'wraith'] },
   ];
 
   const keys = {
@@ -30,6 +39,17 @@ const Game = (() => {
   let score = 0;
   let kills = 0;
   let startedAt = 0;
+  let runKind = 'story';
+  let boothLeft = BOOTH_DURATION;
+  let wave = 1;
+  let waveClock = 0;
+  let maxCombo = 0;
+  let bursts = 0;
+  let attract = false;
+  let boothOver = false;
+  let floaters = [];
+  let aiJumpCd = 0;
+  let aiDashCd = 0;
 
   const player = {};
   let enemies = [];
@@ -47,6 +67,30 @@ const Game = (() => {
     return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
   }
   function rand(a, b) { return a + Math.random() * (b - a); }
+  function tx(key, vars) {
+    return (typeof I18n !== 'undefined' && I18n.t) ? I18n.t(key, vars) : key;
+  }
+  function isBooth() { return runKind === 'booth'; }
+  function currentStage() { return isBooth() ? BOOTH : STAGES[stageIndex]; }
+  function comboMult() {
+    if (!isBooth()) return 1;
+    if (combo >= 12) return 5;
+    if (combo >= 8) return 4;
+    if (combo >= 5) return 3;
+    if (combo >= 3) return 2;
+    return 1;
+  }
+  function addScore(base) {
+    const gained = Math.round(base * comboMult());
+    score += gained;
+    return gained;
+  }
+  function floatText(x, y, text, color) {
+    floaters.push({ x, y, text, color: color || '#ffe0a0', life: 0.8, max: 0.8 });
+  }
+  function livingEnemies() {
+    return enemies.filter((e) => e.hp > 0);
+  }
 
   function resetPlayer() {
     Object.assign(player, {
@@ -105,7 +149,7 @@ const Game = (() => {
       player.x = 860;
       cameraX = 520;
     }
-    hintText = stage.hint;
+    hintText = tx(stage.hintKey);
     hintTimer = 4.2;
 
     if (stage.palette !== 'temple') {
@@ -146,19 +190,116 @@ const Game = (() => {
     };
   }
 
-  function start() {
-    mode = 'play';
+  function spawnBoothWave(n) {
+    const spec = BOOTH_WAVES[Math.min(n, BOOTH_WAVES.length) - 1];
+    wave = n;
+    waveClock = 0;
+    const living = livingEnemies().length;
+    const room = Math.max(0, 8 - living);
+    const count = Math.min(room, spec.kinds.length + Math.max(0, n - 3));
+    for (let i = 0; i < count; i++) {
+      const kind = spec.kinds[i % spec.kinds.length];
+      const side = i % 2 === 0 ? 1 : -1;
+      const x = clamp(player.x + side * (220 + i * 70 + rand(0, 40)), 80, BOOTH.length - 80);
+      enemies.push(makeEnemy(kind, x, GROUND));
+    }
+    if (n === 1 || n % 2 === 0) {
+      pickups.push({
+        x: clamp(player.x + rand(-180, 180), 90, BOOTH.length - 90),
+        y: GROUND - 10,
+        taken: false,
+        kind: n >= 3 ? 'hp' : 'special',
+      });
+    }
+    hintText = tx('wave.banner', { n });
+    hintTimer = 1.6;
+    floatText(player.x, player.y - 80, tx('wave.banner', { n }), '#f0b45a');
+  }
+
+  function spawnBooth() {
+    stageIndex = 0;
+    enemies = [];
+    pickups = [];
+    shots = [];
+    particles = [];
+    platforms = [];
+    floaters = [];
+    boss = null;
+    exitOpen = false;
+    stageClearing = 0;
+    cameraX = 0;
+    resetPlayer();
+    player.x = 240;
+    player.special = 35;
+    boothLeft = BOOTH_DURATION;
+    wave = 1;
+    waveClock = 0;
+    maxCombo = 0;
+    bursts = 0;
+    boothOver = false;
+    platforms.push({ x: 360, y: GROUND - 82, w: 120, h: 12 });
+    platforms.push({ x: 760, y: GROUND - 108, w: 130, h: 12 });
+    platforms.push({ x: 1120, y: GROUND - 82, w: 120, h: 12 });
+    spawnBoothWave(1);
+    hintText = tx('hint.booth');
+    hintTimer = 3.4;
+    AudioSys.setMood('fight');
+  }
+
+  function beginRun(kind, asAttract) {
+    runKind = kind === 'booth' ? 'booth' : 'story';
+    attract = !!asAttract;
+    mode = attract ? 'attract' : 'play';
     paused = false;
     score = 0;
     kills = 0;
     combo = 0;
     startedAt = time;
-    spawnStage(0);
-    AudioSys.play('ui');
+    if (isBooth()) spawnBooth();
+    else spawnStage(0);
+    if (!attract) AudioSys.play('ui');
+  }
+
+  function start() {
+    beginRun('story', false);
+  }
+
+  function startBooth() {
+    beginRun('booth', false);
+  }
+
+  function startAttract() {
+    beginRun('booth', true);
   }
 
   function restart() {
-    start();
+    beginRun(runKind, false);
+  }
+
+  function toTitle() {
+    attract = false;
+    paused = false;
+    boothOver = false;
+    runKind = 'story';
+    mode = 'title';
+    spawnStage(0);
+    mode = 'title';
+    AudioSys.setMood('title');
+  }
+
+  function finishBooth(reason) {
+    if (!isBooth() || boothOver) return;
+    boothOver = true;
+    boothLeft = Math.max(0, boothLeft);
+    if (reason !== 'down') {
+      const remain = Math.round(boothLeft);
+      addScore(remain * 12);
+      boothLeft = 0;
+    }
+    mode = reason === 'down' ? 'lose' : 'win';
+    attract = false;
+    AudioSys.play(reason === 'down' ? 'lose' : 'win');
+    AudioSys.setMood('title');
   }
 
   function playerBox() {
@@ -218,14 +359,23 @@ const Game = (() => {
     shake = 8;
     burst(player.x, player.y - 30, '#ffd27a', 22, 220);
     const r = 92;
+    let swept = 0;
     for (const e of enemies) {
       if (e.hp <= 0) continue;
-      if (Math.hypot(e.x - player.x, e.y - 20 - (player.y - 24)) < r) hurtEnemy(e, 3, player.facing);
+      if (Math.hypot(e.x - player.x, e.y - 20 - (player.y - 24)) < r) {
+        hurtEnemy(e, 3, player.facing);
+        swept += 1;
+      }
     }
     if (boss && Math.hypot(boss.x - player.x, boss.y - 40 - (player.y - 24)) < r + 20) {
       hurtBoss(3);
     }
     shots = shots.filter((s) => Math.hypot(s.x - player.x, s.y - (player.y - 24)) > r);
+    if (isBooth()) {
+      bursts += 1;
+      const bonus = addScore(120 + swept * 90);
+      floatText(player.x, player.y - 96, tx('burst.banner', { n: bonus }), '#ffd27a');
+    }
   }
 
   function hurtPlayer(dmg, fromX) {
@@ -242,9 +392,18 @@ const Game = (() => {
     burst(player.x, player.y - 28, '#e25a4a', 10, 140);
     if (player.hp <= 0) {
       player.hp = 0;
-      mode = 'lose';
-      AudioSys.play('lose');
-      AudioSys.setMood('title');
+      if (attract) {
+        player.hp = player.maxHp;
+        player.invuln = 1.2;
+        combo = 0;
+        return;
+      }
+      if (isBooth()) finishBooth('down');
+      else {
+        mode = 'lose';
+        AudioSys.play('lose');
+        AudioSys.setMood('title');
+      }
     }
   }
 
@@ -257,13 +416,15 @@ const Game = (() => {
     hitstop = 0.045;
     shake = Math.max(shake, 5);
     combo += 1;
-    score += 40 + combo * 5;
+    maxCombo = Math.max(maxCombo, combo);
+    const gained = addScore(40 + combo * 5);
     player.special = clamp(player.special + 12, 0, 100);
     AudioSys.play('hit');
     burst(e.x, e.y - 16, '#ffe0a0', 8, 130);
+    if (isBooth()) floatText(e.x, e.y - 36, `+${gained}`, '#ffe0a0');
     if (e.hp <= 0) {
       kills += 1;
-      score += 80;
+      addScore(80);
       burst(e.x, e.y - 16, '#f0b45a', 14, 160);
       if (Math.random() < 0.35) pickups.push({ x: e.x, y: GROUND - 10, taken: false, kind: 'special' });
     }
@@ -284,14 +445,14 @@ const Game = (() => {
     if (boss.hp <= boss.maxHp * 0.66 && boss.phase === 1) {
       boss.phase = 2;
       boss.armL = 0;
-      hintText = '左臂碎了。石獸開始吐出冷火。';
+      hintText = tx('hint.boss.armL');
       hintTimer = 3;
       AudioSys.play('roar');
     }
     if (boss.hp <= boss.maxHp * 0.33 && boss.phase === 2) {
       boss.phase = 3;
       boss.armR = 0;
-      hintText = '雙臂皆斷。小心地面的震波。';
+      hintText = tx('hint.boss.armR');
       hintTimer = 3;
       AudioSys.play('roar');
     }
@@ -387,7 +548,7 @@ const Game = (() => {
       burst(player.x, player.y, '#9aa8b4', 5, 70);
     }
 
-    const stage = STAGES[stageIndex];
+    const stage = currentStage();
     player.x = clamp(player.x, 40, stage.length - 40);
     if (player.anim === 'run' && player.onGround && Math.floor(time * 10) !== Math.floor((time - dt) * 10)) {
       AudioSys.play('step');
@@ -476,7 +637,7 @@ const Game = (() => {
           }
         }
       }
-      e.x = clamp(e.x, 60, STAGES[stageIndex].length - 60);
+      e.x = clamp(e.x, 60, currentStage().length - 60);
     }
     enemies = enemies.filter((e) => e.hp > 0);
   }
@@ -570,11 +731,37 @@ const Game = (() => {
       p.vy += 400 * dt;
     }
     particles = particles.filter((p) => p.life > 0);
+    for (const f of floaters) {
+      f.life -= dt;
+      f.y -= 28 * dt;
+    }
+    floaters = floaters.filter((f) => f.life > 0);
     if (shake > 0) shake = Math.max(0, shake - dt * 28);
     if (hintTimer > 0) hintTimer -= dt;
 
-    const target = clamp(player.x - W * 0.38, 0, Math.max(0, STAGES[stageIndex].length - W));
+    const stage = currentStage();
+    const target = clamp(player.x - W * 0.38, 0, Math.max(0, stage.length - W));
     cameraX += (target - cameraX) * Math.min(1, dt * 6);
+
+    if (mode !== 'title' && isBooth()) {
+      if (!attract) boothLeft -= dt;
+      else boothLeft = Math.max(18, boothLeft - dt * 0.35);
+      waveClock += dt;
+      const living = livingEnemies().length;
+      const next = BOOTH_WAVES[wave];
+      if (wave < BOOTH_WAVES.length && next && (living === 0 || waveClock >= (next.at - (BOOTH_WAVES[wave - 1] ? BOOTH_WAVES[wave - 1].at : 0)))) {
+        if (living === 0) addScore(180 * wave);
+        spawnBoothWave(wave + 1);
+      } else if (living === 0 && wave >= BOOTH_WAVES.length) {
+        spawnBoothWave(BOOTH_WAVES.length);
+      }
+      if (!attract && boothLeft <= 0) finishBooth('time');
+      if (attract && (boothLeft <= 18 || player.hp <= 0)) {
+        spawnBooth();
+        boothLeft = BOOTH_DURATION;
+      }
+      return;
+    }
 
     if (stageIndex < 2) {
       const living = enemies.length;
@@ -584,6 +771,38 @@ const Game = (() => {
         if (stageClearing > 0.6) spawnStage(stageIndex + 1);
       }
     }
+  }
+
+  function updateAttractAI(dt) {
+    const living = livingEnemies();
+    let target = living[0];
+    for (const e of living) {
+      if (!target || Math.abs(e.x - player.x) < Math.abs(target.x - player.x)) target = e;
+    }
+    keys.left = false;
+    keys.right = false;
+    keys.jump = false;
+    if (aiJumpCd > 0) aiJumpCd -= dt;
+    if (aiDashCd > 0) aiDashCd -= dt;
+    if (!target) {
+      keys.right = player.x < BOOTH.length * 0.55;
+      keys.left = player.x > BOOTH.length * 0.55;
+      return;
+    }
+    const dx = target.x - player.x;
+    if (dx > 36) keys.right = true;
+    else if (dx < -36) keys.left = true;
+    if (Math.abs(dx) < 52) pressed.attack = true;
+    if (target.telegraph > 0 && aiJumpCd <= 0) {
+      pressed.jump = true;
+      keys.jump = true;
+      aiJumpCd = 0.55;
+    }
+    if (Math.abs(dx) < 90 && player.stamina > 40 && aiDashCd <= 0 && target.state !== 'patrol') {
+      pressed.dash = true;
+      aiDashCd = 0.9;
+    }
+    if (player.special >= 100 && living.length >= 2) pressed.special = true;
   }
 
   function lights() {
@@ -603,7 +822,7 @@ const Game = (() => {
   }
 
   function drawWorld() {
-    const stage = STAGES[stageIndex] || STAGES[0];
+    const stage = currentStage() || STAGES[0];
     const palette = mode === 'title' ? 'alley' : stage.palette;
     const cam = mode === 'title' ? time * 18 : cameraX;
     Art.sky(ctx, W, H, cam, time, palette);
@@ -626,11 +845,18 @@ const Game = (() => {
       Art.hero(ctx, { ...player, x: player.x - cameraX }, time);
       for (const s of shots) Art.projectile(ctx, { ...s, x: s.x - cameraX });
       for (const p of particles) Art.particle(ctx, { ...p, x: p.x - cameraX });
+      for (const f of floaters) {
+        ctx.globalAlpha = Math.max(0, f.life / f.max);
+        ctx.fillStyle = f.color;
+        ctx.font = '16px serif';
+        ctx.fillText(f.text, f.x - cameraX, f.y);
+        ctx.globalAlpha = 1;
+      }
 
-      if (stageIndex < 2 && enemies.length === 0) {
+      if (!isBooth() && stageIndex < 2 && enemies.length === 0) {
         ctx.fillStyle = 'rgba(240,180,90,0.85)';
         ctx.font = '16px serif';
-        ctx.fillText('往前走，巷口已開', STAGES[stageIndex].length - 220 - cameraX, GROUND - 70);
+        ctx.fillText(tx('exit.open'), STAGES[stageIndex].length - 220 - cameraX, GROUND - 70);
       }
     } else {
       Art.hero(ctx, { x: 280, y: GROUND, facing: 1, anim: 'idle', onGround: true, attackT: 0, invuln: 0, hurtFlash: false }, time);
@@ -651,10 +877,11 @@ const Game = (() => {
       pressed.jump = pressed.attack = pressed.dash = pressed.special = false;
       return;
     }
-    if (paused || mode !== 'play') {
+    if (paused || (mode !== 'play' && mode !== 'attract')) {
       pressed.jump = pressed.attack = pressed.dash = pressed.special = false;
       return;
     }
+    if (mode === 'attract') updateAttractAI(dt);
     if (hitstop > 0) {
       hitstop -= dt;
       pressed.jump = pressed.attack = pressed.dash = pressed.special = false;
@@ -676,15 +903,18 @@ const Game = (() => {
   }
 
   function hud() {
+    const playing = mode === 'play' || mode === 'attract' || mode === 'win' || mode === 'lose';
     return {
-      mode, paused, stageIndex,
-      stageName: STAGES[stageIndex].name,
+      mode, paused, stageIndex, runKind, attract, boothOver,
+      stageName: tx(currentStage().nameKey),
       hp: player.hp, maxHp: player.maxHp,
       stamina: player.stamina, special: player.special,
-      progress: mode === 'play' ? clamp(player.x / STAGES[stageIndex].length, 0, 1) : 0,
+      progress: playing && !isBooth() ? clamp(player.x / STAGES[stageIndex].length, 0, 1) : (isBooth() ? 1 - boothLeft / BOOTH_DURATION : 0),
       boss: boss && boss.hp > 0 ? { hp: boss.hp, maxHp: boss.maxHp, phase: boss.phase } : null,
       hint: hintTimer > 0 ? hintText : '',
       score, kills, time: time - startedAt,
+      combo, maxCombo, multiplier: comboMult(),
+      wave, boothLeft, bursts,
     };
   }
 
@@ -710,9 +940,15 @@ const Game = (() => {
     AudioSys.setMood('title');
   }
 
+  function refreshCopy() {
+    if (isBooth()) hintText = hintTimer > 0 && hintText ? hintText : tx('hint.booth');
+    else if (STAGES[stageIndex]) hintText = tx(STAGES[stageIndex].hintKey);
+  }
+
   return {
-    init, step, draw, start, restart, hud, setKey, clearKeys,
+    init, step, draw, start, startBooth, startAttract, restart, toTitle, finishBooth, hud, setKey, clearKeys, refreshCopy,
     get mode() { return mode; },
+    get runKind() { return runKind; },
     set paused(v) { paused = v; },
     get paused() { return paused; },
     player, STAGES,
@@ -721,7 +957,7 @@ const Game = (() => {
       spawnStage(i);
     },
     debug() {
-      return { mode, paused, stageIndex, player: { ...player }, enemies: enemies.length, boss, cameraX, exitOpen };
+      return { mode, paused, stageIndex, runKind, attract, player: { ...player }, enemies: enemies.length, boss, cameraX, exitOpen, boothLeft, wave, score };
     },
   };
 })();
